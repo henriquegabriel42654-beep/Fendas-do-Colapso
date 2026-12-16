@@ -34,6 +34,7 @@ public final class NaturalRifts {
     /** Bosses do tipo cujos mods estao instalados. */
     public static List<String> availableBosses(RiftType type) {
         return FendasConfig.bosses(type).stream()
+                .map(String::valueOf)
                 .filter(id -> {
                     ResourceLocation key = ResourceLocation.tryParse(id);
                     return key != null && BuiltInRegistries.ENTITY_TYPE.containsKey(key);
