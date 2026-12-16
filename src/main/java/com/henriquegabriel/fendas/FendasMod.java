@@ -4,7 +4,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -23,7 +25,9 @@ public class FendasMod {
                     .clientTrackingRange(8)
                     .build("fenda"));
 
-    public FendasMod(IEventBus modBus) {
+    public FendasMod(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.COMMON, FendasConfig.SPEC);
+        NeoForge.EVENT_BUS.addListener(NaturalRifts::onServerTick);
         ENTITIES.register(modBus);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) ->
                 FendaCommand.register(event.getDispatcher(), event.getBuildContext()));
