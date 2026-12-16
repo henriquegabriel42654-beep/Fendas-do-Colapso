@@ -33,7 +33,12 @@ public final class NaturalRifts {
 
     /** Bosses do tipo cujos mods estao instalados. */
     public static List<String> availableBosses(RiftType type) {
-        return FendasConfig.bosses(type).stream()
+        return existing(FendasConfig.bosses(type));
+    }
+
+    /** Só os IDs de criaturas que existem no jogo (mods instalados). */
+    public static List<String> existing(List<? extends String> ids) {
+        return ids.stream()
                 .map(String::valueOf)
                 .filter(id -> {
                     ResourceLocation key = ResourceLocation.tryParse(id);
@@ -44,13 +49,7 @@ public final class NaturalRifts {
 
     /** Monstros difíceis do tipo cujos mods estão instalados. */
     public static List<String> availableElites(RiftType type) {
-        return FendasConfig.elites(type).stream()
-                .map(String::valueOf)
-                .filter(id -> {
-                    ResourceLocation key = ResourceLocation.tryParse(id);
-                    return key != null && BuiltInRegistries.ENTITY_TYPE.containsKey(key);
-                })
-                .toList();
+        return existing(FendasConfig.elites(type));
     }
 
     /** Abre uma fenda aleatória (sem boss) perto do jogador. {@code wanted == null} sorteia o tipo. */

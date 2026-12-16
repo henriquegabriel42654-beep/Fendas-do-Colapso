@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.5.0
+- Novo: aba "Fendas do Colapso" no JEI. Cada tipo de fenda tem duas páginas: **território** (ondas + boss) e **aleatória** (ondas de monstros difíceis, sem boss).
+- Cada página mostra os monstros das ondas e os bosses desenhados (eles olham para o mouse), a recompensa ao fechar a fenda (itens, quantidade, chance e experiência) e o Núcleo daquele tipo.
+- Apertar U (ver usos) num Núcleo de Fenda mostra só as páginas do tipo daquele núcleo. Apertar R num item de recompensa mostra de quais fendas ele sai.
+- Passar o mouse num monstro mostra o nome e se ele é boss ou monstro das ondas.
+- A aba segue a configuração (`fendasdocolapso-common.toml`) e só mostra monstros e itens de mods instalados.
+- Novo: o Núcleo de Fenda ganhou dica no balão do item (como usar e como ver os detalhes no JEI).
+- O JEI continua opcional: sem ele, o mod funciona igual.
+
 ## 1.4.0
 - Novo: barra de vida da fenda, no topo da tela de quem está a até 64 blocos. Durante as ondas, ela mostra o progresso ("Onda 2/3 · 4 restantes"). Quando o boss sai, mostra a vida dele.
 - Cada tipo tem cor e formato próprios: Ardente (vermelha, 10 divisões), Gélida (azul, 6 divisões), do Vazio (roxa, lisa), Ancestral (verde, 12 divisões) e Sombria (branca, 20 divisões).
