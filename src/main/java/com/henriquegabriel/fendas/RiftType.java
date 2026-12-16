@@ -1,0 +1,86 @@
+package com.henriquegabriel.fendas;
+
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+
+/** Tipos de fenda: cada um tem seus bosses, monstros, corrupção e recompensa. */
+public enum RiftType {
+    ARDENTE("Fenda Ardente", "§6", Blocks.BLACKSTONE, Blocks.MAGMA_BLOCK,
+            List.of("cataclysm:ignis", "cataclysm:netherite_monstrosity", "iceandfire:fire_dragon"),
+            List.of("cataclysm:ignited_revenant", "cataclysm:ignited_berserker", "minecraft:blaze",
+                    "minecraft:wither_skeleton"),
+            List.of("cataclysm:ignitium_ingot*1-3", "cataclysm:burning_ashes*1-2", "minecraft:blaze_rod*4-8",
+                    "minecraft:netherite_scrap*1-2@60", "cataclysm:lava_power_cell@25",
+                    "iceandfire:dragonsteel_fire_ingot@30", "iceandfire:fire_dragon_heart@20"),
+            "As brasas da fenda se apagaram..."),
+    GELIDA("Fenda Gélida", "§b", Blocks.PACKED_ICE, Blocks.BLUE_ICE,
+            List.of("mowziesmobs:frostmaw", "iceandfire:ice_dragon"),
+            List.of("minecraft:stray", "iceandfire:troll"),
+            List.of("mowziesmobs:ice_crystal*1-2", "minecraft:diamond*2-4", "iceandfire:dragonbone*2-4@60",
+                    "minecraft:blue_ice*8-16", "iceandfire:dragonsteel_ice_ingot@30"),
+            "O gelo da fenda se partiu..."),
+    DO_VAZIO("Fenda do Vazio", "§5", Blocks.SCULK, Blocks.CRYING_OBSIDIAN,
+            List.of("cataclysm:ender_guardian", "cataclysm:the_harbinger", "cataclysm:ender_golem"),
+            List.of("cataclysm:endermaptera", "minecraft:enderman", "minecraft:endermite"),
+            List.of("cataclysm:void_shard*1-3", "minecraft:ender_pearl*4-8", "minecraft:diamond*1-3",
+                    "cataclysm:enderite_ingot@30", "cataclysm:void_core@20", "minecraft:echo_shard@20"),
+            "O vazio da fenda se calou..."),
+    ANCESTRAL("Fenda Ancestral", "§a", Blocks.MOSS_BLOCK, Blocks.MUD,
+            List.of("mowziesmobs:ferrous_wroughtnaut", "mowziesmobs:umvuthi"),
+            List.of("mowziesmobs:umvuthana_raptor", "mowziesmobs:foliaath", "mowziesmobs:grottol"),
+            List.of("mowziesmobs:foliaath_seed*2-4", "mowziesmobs:naga_fang*1-2@60", "minecraft:emerald*6-12",
+                    "mowziesmobs:glowing_jelly*2-4@50", "mowziesmobs:umvuthana_mask_bliss@10",
+                    "mowziesmobs:umvuthana_mask_faith@10"),
+            "Os espíritos antigos da fenda descansaram..."),
+    SOMBRIA("Fenda Sombria", "§7", Blocks.SOUL_SOIL, Blocks.SOUL_SAND,
+            List.of("iceandfire:dread_lich", "iceandfire:dread_knight"),
+            List.of("iceandfire:dread_thrall", "iceandfire:dread_ghoul", "iceandfire:dread_scuttler",
+                    "minecraft:skeleton"),
+            List.of("iceandfire:dread_shard*2-5", "iceandfire:ectoplasm*3-6", "minecraft:diamond*2-3",
+                    "iceandfire:dread_key@10"),
+            "A escuridão da fenda se dissipou...");
+
+    public final String displayName;
+    public final String color;
+    public final Block corruption;
+    public final Block corruptionRare;
+    public final List<String> bosses;
+    public final List<String> minions;
+    public final List<String> rewards;
+    public final String closeMessage;
+
+    RiftType(String displayName, String color, Block corruption, Block corruptionRare, List<String> bosses,
+            List<String> minions, List<String> rewards, String closeMessage) {
+        this.displayName = displayName;
+        this.color = color;
+        this.corruption = corruption;
+        this.corruptionRare = corruptionRare;
+        this.bosses = bosses;
+        this.minions = minions;
+        this.rewards = rewards;
+        this.closeMessage = closeMessage;
+    }
+
+    /** Nome usado no arquivo de configuração e no comando. */
+    public String id() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    public static RiftType byId(String id, RiftType fallback) {
+        for (RiftType type : values()) {
+            if (type.id().equals(id)) return type;
+        }
+        return fallback;
+    }
+
+    /** Descobre o tipo pelo boss (usado em /fenda criar). */
+    public static RiftType forBoss(String bossId) {
+        for (RiftType type : values()) {
+            if (FendasConfig.bosses(type).contains(bossId)) return type;
+        }
+        return DO_VAZIO;
+    }
+}

@@ -1,8 +1,11 @@
 package com.henriquegabriel.fendas;
 
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,14 +28,33 @@ public final class NaturalRifts {
         if (players.isEmpty()) return;
         if (level.getEntities(FendasMod.RIFT.get(), rift -> true).size() >= FendasConfig.MAX_RIFTS.get()) return;
 
-        spawnNear(level, players.get(level.getRandom().nextInt(players.size())));
+        spawnNear(level, players.get(level.getRandom().nextInt(players.size())), null);
     }
 
-    public static boolean spawnNear(ServerLevel level, ServerPlayer player) {
-        List<? extends String> bosses = FendasConfig.BOSSES.get();
-        if (bosses.isEmpty() || level.getDifficulty() == Difficulty.PEACEFUL) return false;
+    /** Bosses do tipo cujos mods estao instalados. */
+    public static List<String> availableBosses(RiftType type) {
+        return FendasConfig.bosses(type).stream()
+                .filter(id -> {
+                    ResourceLocation key = ResourceLocation.tryParse(id);
+                    return key != null && BuiltInRegistries.ENTITY_TYPE.containsKey(key);
+                })
+                .toList();
+    }
 
+    /** Abre uma fenda perto do jogador. {@code wanted == null} sorteia o tipo. */
+    public static boolean spawnNear(ServerLevel level, ServerPlayer player, RiftType wanted) {
+        if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
         RandomSource random = level.getRandom();
+
+        RiftType type = wanted;
+        if (type == null) {
+            List<RiftType> usable = Arrays.stream(RiftType.values()).filter(t -> !availableBosses(t).isEmpty()).toList();
+            if (usable.isEmpty()) return false;
+            type = usable.get(random.nextInt(usable.size()));
+        }
+        List<String> bosses = availableBosses(type);
+        if (bosses.isEmpty()) return false;
+
         int min = FendasConfig.MIN_DISTANCE.get();
         int max = Math.max(min, FendasConfig.MAX_DISTANCE.get());
 
@@ -49,11 +71,12 @@ public final class NaturalRifts {
             RiftEntity rift = FendasMod.RIFT.get().create(level);
             if (rift == null) return false;
             rift.moveTo(x + 0.5, pos.getY(), z + 0.5, 0.0F, 0.0F);
-            rift.configure(bosses.get(random.nextInt(bosses.size())), 16);
+            rift.configure(type, bosses.get(random.nextInt(bosses.size())), 16);
             rift.expireAt(level.getGameTime() + FendasConfig.LIFETIME.get() * 1200L);
             level.addFreshEntity(rift);
 
-            Component message = Component.literal("§5Uma fenda se abriu perto de X: " + x + " Z: " + z);
+            RiftType finalType = type;
+            Component message = Component.literal(finalType.color + "Uma " + finalType.displayName + " se abriu perto de X: " + x + " Z: " + z);
             level.players().forEach(p -> p.sendSystemMessage(message));
             return true;
         }

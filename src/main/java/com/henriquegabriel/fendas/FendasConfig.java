@@ -1,6 +1,8 @@
 package com.henriquegabriel.fendas;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -22,27 +24,50 @@ public final class FendasConfig {
     public static final ModConfigSpec.IntValue LIFETIME = BUILDER
             .comment("Minutos ate uma fenda nao visitada sumir")
             .defineInRange("duracaoMinutos", 30, 1, 1000);
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> BOSSES = BUILDER
-            .comment("IDs dos bosses que podem sair das fendas")
-            .defineListAllowEmpty("bosses", List.of("minecraft:ravager", "minecraft:evoker"),
-                    () -> "minecraft:ravager", value -> value instanceof String);
-
     public static final ModConfigSpec.IntValue WAVES = BUILDER
             .comment("Ondas de monstros antes do boss")
             .defineInRange("ondas", 2, 0, 10);
     public static final ModConfigSpec.IntValue WAVE_SIZE = BUILDER
             .comment("Monstros por onda")
             .defineInRange("monstrosPorOnda", 4, 1, 20);
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> WAVE_MOBS = BUILDER
-            .comment("IDs dos monstros das ondas")
-            .defineListAllowEmpty("monstros",
-                    List.of("minecraft:zombie", "minecraft:skeleton", "minecraft:enderman"),
-                    () -> "minecraft:zombie", value -> value instanceof String);
     public static final ModConfigSpec.IntValue CORRUPTION_RADIUS = BUILDER
             .comment("Raio da corrupcao, em blocos (0 desliga)")
             .defineInRange("raioDaCorrupcao", 8, 0, 24);
 
+    public static final ModConfigSpec.IntValue REWARD_XP = BUILDER
+            .comment("Pontos de experiencia dados ao derrotar o boss de uma fenda")
+            .defineInRange("experienciaDaRecompensa", 500, 0, 100000);
+
+    private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> BOSSES = new EnumMap<>(RiftType.class);
+    private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> MINIONS = new EnumMap<>(RiftType.class);
+    private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> REWARDS = new EnumMap<>(RiftType.class);
+
+    static {
+        for (RiftType type : RiftType.values()) {
+            BUILDER.comment(type.displayName).push(type.id());
+            BOSSES.put(type, BUILDER.comment("IDs dos bosses que saem deste tipo de fenda")
+                    .defineListAllowEmpty("bosses", type.bosses, () -> "minecraft:zombie", v -> v instanceof String));
+            MINIONS.put(type, BUILDER.comment("IDs dos monstros das ondas deste tipo de fenda")
+                    .defineListAllowEmpty("monstros", type.minions, () -> "minecraft:zombie", v -> v instanceof String));
+            REWARDS.put(type, BUILDER.comment("Recompensas ao derrotar o boss, no formato id*min-max@chance (ex: cataclysm:ignitium_ingot*1-3@50)")
+                    .defineListAllowEmpty("recompensas", type.rewards, () -> "minecraft:diamond", v -> v instanceof String));
+            BUILDER.pop();
+        }
+    }
+
     public static final ModConfigSpec SPEC = BUILDER.build();
+
+    public static List<? extends String> bosses(RiftType type) {
+        return BOSSES.get(type).get();
+    }
+
+    public static List<? extends String> minions(RiftType type) {
+        return MINIONS.get(type).get();
+    }
+
+    public static List<? extends String> rewards(RiftType type) {
+        return REWARDS.get(type).get();
+    }
 
     private FendasConfig() {
     }
