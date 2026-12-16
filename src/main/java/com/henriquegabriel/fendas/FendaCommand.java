@@ -65,7 +65,11 @@ public final class FendaCommand {
     }
 
     private static java.util.List<RiftEntity> rifts(net.minecraft.server.level.ServerLevel level, RiftType type) {
-        return level.getEntities(FendasMod.RIFT.get(), rift -> type == null || rift.getRiftType() == type);
+        return level.getEntities(FendasMod.RIFT.get(), rift -> true).stream()
+                .filter(RiftEntity.class::isInstance)
+                .map(RiftEntity.class::cast)
+                .filter(rift -> type == null || rift.getRiftType() == type)
+                .toList();
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {
