@@ -1,32 +1,54 @@
 package com.henriquegabriel.fendas;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.EventHooks;
 
 public class RiftEntity extends Entity {
     private static final int EMERGE_TICKS = 80; // 4 segundos
 
-    private enum State { WAITING, EMERGING, FIGHTING }
+    private enum State { WAITING, WAVES, EMERGING, FIGHTING }
 
     private State state = State.WAITING;
     private String bossId = "minecraft:zombie";
     private UUID bossUuid;
     private int radius = 16;
     private int progress;
+    private long expiresAt; // 0 = nunca
+    private int wave;
+    private int waveTicks;
+    private final List<UUID> waveMobs = new ArrayList<>();
+    // bloco corrompido -> bloco original
+    private final Map<BlockPos, BlockState> corrupted = new LinkedHashMap<>();
 
     public RiftEntity(EntityType<? extends RiftEntity> type, Level level) {
         super(type, level);
@@ -36,6 +58,10 @@ public class RiftEntity extends Entity {
     public void configure(String bossId, int radius) {
         this.bossId = bossId;
         this.radius = radius;
+    }
+
+    public void expireAt(long gameTime) {
+        this.expiresAt = gameTime;
     }
 
     @Override
@@ -48,19 +74,116 @@ public class RiftEntity extends Entity {
         }
         if (tickCount % 100 == 0) play(level, SoundEvents.PORTAL_AMBIENT, 0.6F, 0.6F);
 
+        if (level.getDifficulty() == Difficulty.PEACEFUL) {
+            if (state != State.WAITING) discard();
+            return;
+        }
+        if (tickCount % 5 == 0) spreadCorruption(level);
+
         switch (state) {
             case WAITING -> {
+                if (expiresAt > 0 && level.getGameTime() > expiresAt) {
+                    close(level);
+                    return;
+                }
                 if (tickCount % 10 == 0 && level.getNearestPlayer(getX(), getY(), getZ(), radius,
                         EntitySelector.NO_SPECTATORS) != null) {
-                    summonBoss(level);
+                    state = State.WAVES;
+                    play(level, SoundEvents.END_PORTAL_SPAWN, 1.0F, 1.2F);
                 }
             }
+            case WAVES -> runWaves(level);
             case EMERGING -> emerge(level);
             case FIGHTING -> {
                 Entity boss = level.getEntity(bossUuid);
                 if (boss != null && !boss.isAlive()) close(level);
             }
         }
+    }
+
+    private void runWaves(ServerLevel level) {
+        waveTicks++;
+        boolean cleared = waveMobs.stream().map(level::getEntity).noneMatch(e -> e != null && e.isAlive());
+        // próxima onda quando a atual morrer, ou depois de 60 segundos
+        if (waveTicks < 40 || (!cleared && waveTicks < 1200)) return;
+
+        waveTicks = 0;
+        waveMobs.clear();
+        if (wave >= FendasConfig.WAVES.get() || FendasConfig.WAVE_MOBS.get().isEmpty()) {
+            summonBoss(level);
+            return;
+        }
+        wave++;
+        spawnWave(level);
+    }
+
+    private void spawnWave(ServerLevel level) {
+        List<? extends String> ids = FendasConfig.WAVE_MOBS.get();
+        for (int i = 0; i < FendasConfig.WAVE_SIZE.get(); i++) {
+            String id = ids.get(random.nextInt(ids.size()));
+            Entity entity = EntityType.byString(id).map(type -> type.create(level)).orElse(null);
+            if (!(entity instanceof Mob mob)) continue;
+
+            for (int attempt = 0; attempt < 8; attempt++) {
+                mob.moveTo(getX() + random.nextInt(7) - 3, getY(), getZ() + random.nextInt(7) - 3,
+                        random.nextFloat() * 360.0F, 0.0F);
+                if (level.noCollision(mob)) break;
+                mob.moveTo(getX(), getY(), getZ(), 0.0F, 0.0F);
+            }
+            EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(blockPosition()), MobSpawnType.EVENT, null);
+            // para não queimarem no sol
+            mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 6000));
+            level.addFreshEntity(mob);
+            waveMobs.add(mob.getUUID());
+            level.sendParticles(ParticleTypes.PORTAL, mob.getX(), mob.getY() + 1.0, mob.getZ(), 30, 0.3, 0.6, 0.3, 0.3);
+        }
+        play(level, SoundEvents.PORTAL_AMBIENT, 1.0F, 1.4F);
+    }
+
+    private void spreadCorruption(ServerLevel level) {
+        int max = FendasConfig.CORRUPTION_RADIUS.get();
+        if (max == 0 || corrupted.size() >= max * max * 2) return;
+        int reach = Math.min(max, 2 + corrupted.size() / 12);
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            int dx = random.nextInt(reach * 2 + 1) - reach;
+            int dz = random.nextInt(reach * 2 + 1) - reach;
+            if (dx * dx + dz * dz > reach * reach) continue;
+
+            // procura o chão perto da altura da fenda
+            for (int dy = 3; dy >= -4; dy--) {
+                BlockPos pos = blockPosition().offset(dx, dy, dz);
+                BlockState original = level.getBlockState(pos);
+                if (!isNatural(original) || level.getBlockState(pos.above()).isSolid() || corrupted.containsKey(pos)) {
+                    continue;
+                }
+                Block block = random.nextInt(8) == 0 ? Blocks.CRYING_OBSIDIAN : Blocks.SCULK;
+                corrupted.put(pos, original);
+                // sem atualizar vizinhos, para flores e mato não caírem
+                level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                break;
+            }
+        }
+    }
+
+    private static boolean isNatural(BlockState state) {
+        return state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(BlockTags.BASE_STONE_OVERWORLD)
+                || state.is(Blocks.GRAVEL) || state.is(Blocks.SNOW_BLOCK);
+    }
+
+    /** Devolve o terreno quando a fenda deixa de existir (não quando o chunk descarrega). */
+    @Override
+    public void remove(RemovalReason reason) {
+        if (reason.shouldDestroy() && level() instanceof ServerLevel level) {
+            corrupted.forEach((pos, original) -> {
+                BlockState now = level.getBlockState(pos);
+                if (now.is(Blocks.SCULK) || now.is(Blocks.CRYING_OBSIDIAN) || now.isAir()) {
+                    level.setBlock(pos, original, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            });
+            corrupted.clear();
+        }
+        super.remove(reason);
     }
 
     private void summonBoss(ServerLevel level) {
@@ -118,6 +241,19 @@ public class RiftEntity extends Entity {
         tag.putString("Boss", bossId);
         tag.putInt("Radius", radius);
         tag.putInt("Progress", progress);
+        tag.putLong("ExpiresAt", expiresAt);
+        tag.putInt("Wave", wave);
+        ListTag mobs = new ListTag();
+        waveMobs.forEach(id -> mobs.add(NbtUtils.createUUID(id)));
+        tag.put("WaveMobs", mobs);
+        ListTag blocks = new ListTag();
+        corrupted.forEach((pos, original) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putLong("Pos", pos.asLong());
+            entry.put("Original", NbtUtils.writeBlockState(original));
+            blocks.add(entry);
+        });
+        tag.put("Corrupted", blocks);
         if (bossUuid != null) tag.putUUID("BossUUID", bossUuid);
     }
 
@@ -126,9 +262,18 @@ public class RiftEntity extends Entity {
         if (tag.contains("Boss")) bossId = tag.getString("Boss");
         if (tag.contains("Radius")) radius = tag.getInt("Radius");
         progress = tag.getInt("Progress");
-        if (tag.hasUUID("BossUUID")) {
-            bossUuid = tag.getUUID("BossUUID");
-            state = State.valueOf(tag.getString("State"));
+        expiresAt = tag.getLong("ExpiresAt");
+        if (tag.hasUUID("BossUUID")) bossUuid = tag.getUUID("BossUUID");
+        if (tag.contains("State")) state = State.valueOf(tag.getString("State"));
+        wave = tag.getInt("Wave");
+        waveMobs.clear();
+        tag.getList("WaveMobs", Tag.TAG_INT_ARRAY).forEach(id -> waveMobs.add(NbtUtils.loadUUID(id)));
+        corrupted.clear();
+        ListTag blocks = tag.getList("Corrupted", Tag.TAG_COMPOUND);
+        for (int i = 0; i < blocks.size(); i++) {
+            CompoundTag entry = blocks.getCompound(i);
+            corrupted.put(BlockPos.of(entry.getLong("Pos")),
+                    NbtUtils.readBlockState(level().holderLookup(Registries.BLOCK), entry.getCompound("Original")));
         }
     }
 }
