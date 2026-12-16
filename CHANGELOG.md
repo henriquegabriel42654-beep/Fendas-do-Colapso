@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.4.0
+- Novo: barra de vida da fenda, no topo da tela de quem está a até 64 blocos. Durante as ondas, ela mostra o progresso ("Onda 2/3 · 4 restantes"). Quando o boss sai, mostra a vida dele.
+- Cada tipo tem cor e formato próprios: Ardente (vermelha, 10 divisões), Gélida (azul, 6 divisões), do Vazio (roxa, lisa), Ancestral (verde, 12 divisões) e Sombria (branca, 20 divisões).
+- Novo: configuração `barraDeVida` (true/false) para ligar ou desligar a barra.
+
 ## 1.3.0
 - Novo: monstros da fenda (ondas e boss) ganham um contorno brilhante na cor do tipo da fenda (dourado, azul, roxo, verde ou cinza), para você achá-los fácil.
 - Mudou: fendas aleatórias não têm mais boss. Elas trazem 3 ondas de monstros mais difíceis (5 por onda) e, quando a última onda morre, dão uma recompensa menor (`recompensasAleatorias`) e um terço da experiência.

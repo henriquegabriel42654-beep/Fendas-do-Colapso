@@ -40,6 +40,9 @@ public final class FendasConfig {
             .comment("Raio da corrupcao, em blocos (0 desliga)")
             .defineInRange("raioDaCorrupcao", 8, 0, 24);
 
+    public static final ModConfigSpec.BooleanValue SHOW_BAR = BUILDER
+            .comment("Mostra a barra de vida da fenda para quem esta perto (cor e formato mudam por tipo)")
+            .define("barraDeVida", true);
     public static final ModConfigSpec.IntValue REWARD_XP = BUILDER
             .comment("Pontos de experiencia dados ao derrotar o boss de uma fenda")
             .defineInRange("experienciaDaRecompensa", 500, 0, 100000);

@@ -26,6 +26,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.Level;
@@ -43,6 +44,7 @@ public class RiftEntity extends Entity {
     private enum State { WAITING, WAVES, EMERGING, FIGHTING }
 
     private State state = State.WAITING;
+    private RiftBar bar;
     private RiftType type = RiftType.DO_VAZIO;
     private String bossId = ""; // vazio = fenda aleatoria, sem boss
     private UUID bossUuid;
@@ -120,6 +122,32 @@ public class RiftEntity extends Entity {
                     close(level);
                 }
             }
+        }
+        if (!isRemoved()) updateBar(level);
+    }
+
+    /** Barra de vida: progresso das ondas e, depois, a vida do boss. */
+    private void updateBar(ServerLevel level) {
+        if (state == State.WAITING || !FendasConfig.SHOW_BAR.get()) {
+            if (bar != null) {
+                bar.clear();
+                bar = null;
+            }
+            return;
+        }
+        if (bar == null) bar = new RiftBar(type);
+
+        if (state == State.WAVES) {
+            int total = isTerritory() ? FendasConfig.WAVES.get() : FendasConfig.RANDOM_WAVES.get();
+            int size = isTerritory() ? FendasConfig.WAVE_SIZE.get() : FendasConfig.RANDOM_WAVE_SIZE.get();
+            int alive = (int) waveMobs.stream().map(level::getEntity).filter(e -> e != null && e.isAlive()).count();
+            int defeated = wave == 0 ? 0 : (wave - 1) * size + (waveMobs.size() - alive);
+            float life = 1.0F - (float) defeated / Math.max(1, total * size);
+            bar.update(level, this, Component.literal(type.color + type.displayName + " §f· Onda "
+                    + Math.max(wave, 1) + "/" + total + " · " + alive + " restantes"), life);
+        } else if (level.getEntity(bossUuid) instanceof LivingEntity boss) {
+            bar.update(level, this, Component.literal(type.color + type.displayName + " §f· ").append(boss.getName()),
+                    boss.getHealth() / Math.max(1.0F, boss.getMaxHealth()));
         }
     }
 
@@ -225,6 +253,10 @@ public class RiftEntity extends Entity {
     /** Devolve o terreno quando a fenda deixa de existir (não quando o chunk descarrega). */
     @Override
     public void remove(RemovalReason reason) {
+        if (bar != null) {
+            bar.clear();
+            bar = null;
+        }
         if (reason.shouldDestroy() && level() instanceof ServerLevel level) {
             corrupted.forEach((pos, original) -> {
                 BlockState now = level.getBlockState(pos);
