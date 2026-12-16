@@ -33,6 +33,14 @@ public final class FendaCommand {
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
                                         Arrays.stream(RiftType.values()).map(RiftType::id), builder))
                                 .executes(ctx -> random(ctx, StringArgumentType.getString(ctx, "tipo")))))
+                .then(Commands.literal("lista")
+                        .executes(FendaCommand::list))
+                .then(Commands.literal("tp")
+                        .executes(ctx -> teleport(ctx, null))
+                        .then(Commands.argument("tipo", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                        Arrays.stream(RiftType.values()).map(RiftType::id), builder))
+                                .executes(ctx -> teleport(ctx, StringArgumentType.getString(ctx, "tipo")))))
                 .then(Commands.literal("criar")
                         .then(Commands.argument("boss", ResourceArgument.resource(context, Registries.ENTITY_TYPE))
                                 .suggests(SuggestionProviders.SUMMONABLE_ENTITIES)
@@ -54,6 +62,52 @@ public final class FendaCommand {
         ctx.getSource().sendFailure(Component.literal(
                 "Não deu para abrir a fenda. Use no Overworld, fora do Pacífico, e confira se os mods do tipo estão instalados."));
         return 0;
+    }
+
+    private static java.util.List<RiftEntity> rifts(net.minecraft.server.level.ServerLevel level, RiftType type) {
+        return level.getEntities(FendasMod.RIFT.get(), rift -> type == null || rift.getRiftType() == type);
+    }
+
+    private static int list(CommandContext<CommandSourceStack> ctx) {
+        var level = ctx.getSource().getLevel();
+        var found = rifts(level, null);
+        if (found.isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("Nenhuma fenda carregada nesta dimensão."));
+            return 0;
+        }
+        for (RiftEntity rift : found) {
+            ctx.getSource().sendSuccess(() -> Component.literal(rift.getRiftType().color + rift.getRiftType().displayName
+                    + " §fem X: " + rift.getBlockX() + " Y: " + rift.getBlockY() + " Z: " + rift.getBlockZ()), false);
+        }
+        return found.size();
+    }
+
+    /** Leva o jogador para perto da fenda mais próxima, logo fora do raio que ativa as ondas. */
+    private static int teleport(CommandContext<CommandSourceStack> ctx, String wanted) throws CommandSyntaxException {
+        RiftType type = wanted == null ? null : RiftType.byId(wanted, null);
+        if (wanted != null && type == null) {
+            ctx.getSource().sendFailure(Component.literal("Tipo desconhecido: " + wanted + ". Tipos: "
+                    + String.join(", ", Arrays.stream(RiftType.values()).map(RiftType::id).toList())));
+            return 0;
+        }
+        var player = ctx.getSource().getPlayerOrException();
+        var level = player.serverLevel();
+        RiftEntity nearest = rifts(level, type).stream()
+                .min(java.util.Comparator.comparingDouble(rift -> rift.distanceToSqr(player))).orElse(null);
+        if (nearest == null) {
+            ctx.getSource().sendFailure(Component.literal("Nenhuma fenda"
+                    + (type == null ? "" : " " + type.id()) + " carregada nesta dimensão."));
+            return 0;
+        }
+        double angle = level.random.nextDouble() * Math.PI * 2;
+        double distance = nearest.getRadius() + 4;
+        int x = (int) Math.floor(nearest.getX() + Math.cos(angle) * distance);
+        int z = (int) Math.floor(nearest.getZ() + Math.sin(angle) * distance);
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        player.teleportTo(level, x + 0.5, y, z + 0.5, player.getYRot(), player.getXRot());
+        ctx.getSource().sendSuccess(() -> Component.literal("Você foi levado até a " + nearest.getRiftType().displayName
+                + " (X: " + nearest.getBlockX() + " Z: " + nearest.getBlockZ() + "). Chegue mais perto para ativá-la."), false);
+        return 1;
     }
 
     private static int create(CommandContext<CommandSourceStack> ctx, int radius) throws CommandSyntaxException {

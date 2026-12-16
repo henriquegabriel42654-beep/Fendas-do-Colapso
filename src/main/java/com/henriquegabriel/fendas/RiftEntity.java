@@ -64,6 +64,14 @@ public class RiftEntity extends Entity {
         this.radius = radius;
     }
 
+    public RiftType getRiftType() {
+        return type;
+    }
+
+    public int getRadius() {
+        return radius;
+    }
+
     public void expireAt(long gameTime) {
         this.expiresAt = gameTime;
     }

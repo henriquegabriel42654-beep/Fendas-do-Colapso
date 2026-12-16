@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.2.1
+- Novo: `/fenda tp [tipo]` (só operadores) leva você até a fenda carregada mais próxima, logo fora do raio que ativa as ondas. O tipo é opcional (ardente, gelida, do_vazio, ancestral, sombria).
+- Novo: `/fenda lista` mostra o tipo e as coordenadas das fendas carregadas na sua dimensão.
+
 ## 1.2.0
 - Novo: 5 tipos de fenda, cada um com seus bosses, monstros, corrupção e recompensa:
   - **Ardente** (Cataclysm: Ignis, Netherite Monstrosity; Ice and Fire: Dragão de Fogo): corrupção de blackstone e magma.
