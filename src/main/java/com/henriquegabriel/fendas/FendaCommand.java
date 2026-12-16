@@ -81,7 +81,7 @@ public final class FendaCommand {
         }
         for (RiftEntity rift : found) {
             ctx.getSource().sendSuccess(() -> Component.literal(rift.getRiftType().color + rift.getRiftType().displayName
-                    + " §fem X: " + rift.getBlockX() + " Y: " + rift.getBlockY() + " Z: " + rift.getBlockZ()), false);
+                    + " §fem ").append(RiftMessages.coords(rift.getBlockX(), rift.getBlockY(), rift.getBlockZ())), false);
         }
         return found.size();
     }

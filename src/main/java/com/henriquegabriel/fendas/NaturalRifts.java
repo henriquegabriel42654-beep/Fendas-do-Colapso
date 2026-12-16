@@ -77,7 +77,7 @@ public final class NaturalRifts {
             level.addFreshEntity(rift);
 
             RiftType finalType = type;
-            Component message = Component.literal(finalType.color + "Uma " + finalType.displayName + " se abriu perto de X: " + x + " Z: " + z);
+            Component message = RiftMessages.announce(finalType, x, pos.getY(), z);
             level.players().forEach(p -> p.sendSystemMessage(message));
             return true;
         }
