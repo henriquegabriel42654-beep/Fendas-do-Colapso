@@ -42,19 +42,29 @@ public final class NaturalRifts {
                 .toList();
     }
 
-    /** Abre uma fenda perto do jogador. {@code wanted == null} sorteia o tipo. */
+    /** Monstros difíceis do tipo cujos mods estão instalados. */
+    public static List<String> availableElites(RiftType type) {
+        return FendasConfig.elites(type).stream()
+                .map(String::valueOf)
+                .filter(id -> {
+                    ResourceLocation key = ResourceLocation.tryParse(id);
+                    return key != null && BuiltInRegistries.ENTITY_TYPE.containsKey(key);
+                })
+                .toList();
+    }
+
+    /** Abre uma fenda aleatória (sem boss) perto do jogador. {@code wanted == null} sorteia o tipo. */
     public static boolean spawnNear(ServerLevel level, ServerPlayer player, RiftType wanted) {
         if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
         RandomSource random = level.getRandom();
 
         RiftType type = wanted;
         if (type == null) {
-            List<RiftType> usable = Arrays.stream(RiftType.values()).filter(t -> !availableBosses(t).isEmpty()).toList();
+            List<RiftType> usable = Arrays.stream(RiftType.values()).filter(t -> !availableElites(t).isEmpty()).toList();
             if (usable.isEmpty()) return false;
             type = usable.get(random.nextInt(usable.size()));
         }
-        List<String> bosses = availableBosses(type);
-        if (bosses.isEmpty()) return false;
+        if (availableElites(type).isEmpty()) return false;
 
         int min = FendasConfig.MIN_DISTANCE.get();
         int max = Math.max(min, FendasConfig.MAX_DISTANCE.get());
@@ -72,7 +82,7 @@ public final class NaturalRifts {
             RiftEntity rift = FendasMod.RIFT.get().create(level);
             if (rift == null) return false;
             rift.moveTo(x + 0.5, pos.getY(), z + 0.5, 0.0F, 0.0F);
-            rift.configure(type, bosses.get(random.nextInt(bosses.size())), 16);
+            rift.configure(type, "", 16);
             rift.expireAt(level.getGameTime() + FendasConfig.LIFETIME.get() * 1200L);
             level.addFreshEntity(rift);
 

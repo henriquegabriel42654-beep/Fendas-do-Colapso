@@ -41,6 +41,12 @@ public final class FendaCommand {
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
                                         Arrays.stream(RiftType.values()).map(RiftType::id), builder))
                                 .executes(ctx -> teleport(ctx, StringArgumentType.getString(ctx, "tipo")))))
+                .then(Commands.literal("territorio")
+                        .executes(ctx -> territory(ctx, null))
+                        .then(Commands.argument("tipo", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                        Arrays.stream(RiftType.values()).map(RiftType::id), builder))
+                                .executes(ctx -> territory(ctx, StringArgumentType.getString(ctx, "tipo")))))
                 .then(Commands.literal("criar")
                         .then(Commands.argument("boss", ResourceArgument.resource(context, Registries.ENTITY_TYPE))
                                 .suggests(SuggestionProviders.SUMMONABLE_ENTITIES)
@@ -112,6 +118,27 @@ public final class FendaCommand {
         ctx.getSource().sendSuccess(() -> Component.literal("Você foi levado até a " + nearest.getRiftType().displayName
                 + " (X: " + nearest.getBlockX() + " Z: " + nearest.getBlockZ() + "). Chegue mais perto para ativá-la."), false);
         return 1;
+    }
+
+    /** Fenda de território na sua posição, com boss sorteado do tipo. */
+    private static int territory(CommandContext<CommandSourceStack> ctx, String wanted) {
+        RiftType type = wanted == null ? RiftType.values()[ctx.getSource().getLevel().random.nextInt(RiftType.values().length)]
+                : RiftType.byId(wanted, null);
+        if (type == null) {
+            ctx.getSource().sendFailure(Component.literal("Tipo desconhecido: " + wanted + ". Tipos: "
+                    + String.join(", ", Arrays.stream(RiftType.values()).map(RiftType::id).toList())));
+            return 0;
+        }
+        var bosses = NaturalRifts.availableBosses(type);
+        if (bosses.isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("Nenhum boss da " + type.displayName
+                    + " está instalado. Confira a configuração."));
+            return 0;
+        }
+        var level = ctx.getSource().getLevel();
+        RiftEntity rift = RiftCoreItem.openTerritory(level, type, ctx.getSource().getPosition(), bosses.get(level.random.nextInt(bosses.size())));
+        ctx.getSource().sendSuccess(() -> Component.literal(type.color + type.displayName + " de território aberta."), true);
+        return rift == null ? 0 : 1;
     }
 
     private static int create(CommandContext<CommandSourceStack> ctx, int radius) throws CommandSyntaxException {

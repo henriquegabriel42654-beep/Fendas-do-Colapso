@@ -25,8 +25,8 @@ public final class RiftRewards {
     private RiftRewards() {
     }
 
-    public static void drop(ServerLevel level, RiftType type, Vec3 pos) {
-        for (String entry : FendasConfig.rewards(type)) {
+    public static void drop(ServerLevel level, RiftType type, Vec3 pos, boolean territory) {
+        for (String entry : territory ? FendasConfig.rewards(type) : FendasConfig.randomRewards(type)) {
             Matcher match = FORMAT.matcher(entry.trim());
             if (!match.matches()) {
                 LogUtils.getLogger().warn("[Fendas] Recompensa invalida (ignorada): {}", entry);
@@ -48,6 +48,6 @@ public final class RiftRewards {
             drop.setDeltaMovement((level.random.nextDouble() - 0.5) * 0.3, 0.35, (level.random.nextDouble() - 0.5) * 0.3);
             level.addFreshEntity(drop);
         }
-        ExperienceOrb.award(level, pos, FendasConfig.REWARD_XP.get());
+        ExperienceOrb.award(level, pos, territory ? FendasConfig.REWARD_XP.get() : FendasConfig.REWARD_XP.get() / 3);
     }
 }

@@ -30,6 +30,12 @@ public final class FendasConfig {
     public static final ModConfigSpec.IntValue WAVE_SIZE = BUILDER
             .comment("Monstros por onda")
             .defineInRange("monstrosPorOnda", 4, 1, 20);
+    public static final ModConfigSpec.IntValue RANDOM_WAVES = BUILDER
+            .comment("Ondas de monstros dificeis nas fendas aleatorias")
+            .defineInRange("ondasAleatorias", 3, 1, 10);
+    public static final ModConfigSpec.IntValue RANDOM_WAVE_SIZE = BUILDER
+            .comment("Monstros por onda nas fendas aleatorias")
+            .defineInRange("monstrosPorOndaAleatoria", 5, 1, 20);
     public static final ModConfigSpec.IntValue CORRUPTION_RADIUS = BUILDER
             .comment("Raio da corrupcao, em blocos (0 desliga)")
             .defineInRange("raioDaCorrupcao", 8, 0, 24);
@@ -40,6 +46,8 @@ public final class FendasConfig {
 
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> BOSSES = new EnumMap<>(RiftType.class);
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> MINIONS = new EnumMap<>(RiftType.class);
+    private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> ELITES = new EnumMap<>(RiftType.class);
+    private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> RANDOM_REWARDS = new EnumMap<>(RiftType.class);
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> REWARDS = new EnumMap<>(RiftType.class);
 
     static {
@@ -51,6 +59,10 @@ public final class FendasConfig {
                     .defineListAllowEmpty("monstros", type.minions, () -> "minecraft:zombie", v -> v instanceof String));
             REWARDS.put(type, BUILDER.comment("Recompensas ao derrotar o boss, no formato id*min-max@chance (ex: cataclysm:ignitium_ingot*1-3@50)")
                     .defineListAllowEmpty("recompensas", type.rewards, () -> "minecraft:diamond", v -> v instanceof String));
+            ELITES.put(type, BUILDER.comment("Monstros mais dificeis das fendas aleatorias (sem boss)")
+                    .defineListAllowEmpty("elites", type.elites, () -> "minecraft:zombie", v -> v instanceof String));
+            RANDOM_REWARDS.put(type, BUILDER.comment("Recompensas ao limpar uma fenda aleatoria, no formato id*min-max@chance")
+                    .defineListAllowEmpty("recompensasAleatorias", type.randomRewards, () -> "minecraft:diamond", v -> v instanceof String));
             BUILDER.pop();
         }
     }
@@ -63,6 +75,14 @@ public final class FendasConfig {
 
     public static List<? extends String> minions(RiftType type) {
         return MINIONS.get(type).get();
+    }
+
+    public static List<? extends String> elites(RiftType type) {
+        return ELITES.get(type).get();
+    }
+
+    public static List<? extends String> randomRewards(RiftType type) {
+        return RANDOM_REWARDS.get(type).get();
     }
 
     public static List<? extends String> rewards(RiftType type) {

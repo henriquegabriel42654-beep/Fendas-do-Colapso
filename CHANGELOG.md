@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.3.0
+- Novo: monstros da fenda (ondas e boss) ganham um contorno brilhante na cor do tipo da fenda (dourado, azul, roxo, verde ou cinza), para você achá-los fácil.
+- Mudou: fendas aleatórias não têm mais boss. Elas trazem 3 ondas de monstros mais difíceis (5 por onda) e, quando a última onda morre, dão uma recompensa menor (`recompensasAleatorias`) e um terço da experiência.
+- Mudou: o boss agora só aparece nas fendas de território. Por enquanto elas são abertas com `/fenda territorio [tipo]`, `/fenda criar <boss>` ou com um Núcleo de Fenda.
+- Novo: 5 itens, os Núcleos de Fenda (Ardente, Gélida, do Vazio, Ancestral e Sombria). Usar o núcleo num bloco abre uma fenda de território daquele tipo, e o núcleo é consumido (menos no criativo).
+- Novo: aba "Fendas do Colapso" no inventário criativo. No JEI, digite `@fendasdocolapso` para ver os itens do mod.
+- Novo: configuração `elites` e `recompensasAleatorias` por tipo, e `ondasAleatorias` e `monstrosPorOndaAleatoria`.
+
 ## 1.2.2
 - Mudou: o aviso de fenda aberta (e o `/fenda lista`) agora mostra as coordenadas clicáveis, como no `/locate`. Clicar coloca `/tp @s x ~ z` no chat, pronto para um operador usar.
 

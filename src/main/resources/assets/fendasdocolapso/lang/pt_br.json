@@ -1,1 +1,9 @@
-{ "entity.fendasdocolapso.fenda": "Fenda" }
+{
+  "entity.fendasdocolapso.fenda": "Fenda",
+  "itemGroup.fendasdocolapso": "Fendas do Colapso",
+  "item.fendasdocolapso.nucleo_ardente": "Núcleo da Fenda Ardente",
+  "item.fendasdocolapso.nucleo_gelida": "Núcleo da Fenda Gélida",
+  "item.fendasdocolapso.nucleo_do_vazio": "Núcleo da Fenda do Vazio",
+  "item.fendasdocolapso.nucleo_ancestral": "Núcleo da Fenda Ancestral",
+  "item.fendasdocolapso.nucleo_sombria": "Núcleo da Fenda Sombria"
+}

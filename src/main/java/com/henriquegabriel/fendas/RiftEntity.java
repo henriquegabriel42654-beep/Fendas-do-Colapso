@@ -29,6 +29,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -42,7 +44,7 @@ public class RiftEntity extends Entity {
 
     private State state = State.WAITING;
     private RiftType type = RiftType.DO_VAZIO;
-    private String bossId = "minecraft:zombie";
+    private String bossId = ""; // vazio = fenda aleatoria, sem boss
     private UUID bossUuid;
     private int radius = 16;
     private int progress;
@@ -62,6 +64,11 @@ public class RiftEntity extends Entity {
         this.type = type;
         this.bossId = bossId;
         this.radius = radius;
+    }
+
+    /** Fenda de território: tem boss. As aleatórias só têm monstros difíceis. */
+    public boolean isTerritory() {
+        return !bossId.isEmpty();
     }
 
     public RiftType getRiftType() {
@@ -119,24 +126,38 @@ public class RiftEntity extends Entity {
     private void runWaves(ServerLevel level) {
         waveTicks++;
         boolean cleared = waveMobs.stream().map(level::getEntity).noneMatch(e -> e != null && e.isAlive());
-        // próxima onda quando a atual morrer, ou depois de 60 segundos
+        int total = isTerritory() ? FendasConfig.WAVES.get() : FendasConfig.RANDOM_WAVES.get();
+
+        if (wave >= total) {
+            if (isTerritory()) {
+                // próxima onda quando a atual morrer, ou depois de 60 segundos
+                if (waveTicks < 40 || (!cleared && waveTicks < 1200)) return;
+                waveTicks = 0;
+                waveMobs.clear();
+                summonBoss(level);
+            } else if (waveTicks >= 40 && cleared) {
+                // fenda aleatória: acaba quando a última onda morre
+                reward(level, position());
+                close(level);
+            }
+            return;
+        }
         if (waveTicks < 40 || (!cleared && waveTicks < 1200)) return;
 
         waveTicks = 0;
         waveMobs.clear();
-        if (wave >= FendasConfig.WAVES.get() || FendasConfig.minions(type).isEmpty()) {
-            summonBoss(level);
-            return;
-        }
         wave++;
         spawnWave(level);
     }
 
     private void spawnWave(ServerLevel level) {
-        List<? extends String> ids = FendasConfig.minions(type);
-        for (int i = 0; i < FendasConfig.WAVE_SIZE.get(); i++) {
+        List<? extends String> ids = isTerritory() ? FendasConfig.minions(type) : FendasConfig.elites(type);
+        if (ids.isEmpty()) ids = FendasConfig.minions(type);
+        if (ids.isEmpty()) return;
+        int size = isTerritory() ? FendasConfig.WAVE_SIZE.get() : FendasConfig.RANDOM_WAVE_SIZE.get();
+        for (int i = 0; i < size; i++) {
             String id = ids.get(random.nextInt(ids.size()));
-            Entity entity = EntityType.byString(id).map(type -> type.create(level)).orElse(null);
+            Entity entity = EntityType.byString(id).map(t -> t.create(level)).orElse(null);
             if (!(entity instanceof Mob mob)) continue;
 
             for (int attempt = 0; attempt < 8; attempt++) {
@@ -148,11 +169,26 @@ public class RiftEntity extends Entity {
             EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(blockPosition()), MobSpawnType.EVENT, null);
             // para não queimarem no sol
             mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 6000));
+            mark(level, mob);
+            mob.setPersistenceRequired();
             level.addFreshEntity(mob);
             waveMobs.add(mob.getUUID());
             level.sendParticles(ParticleTypes.PORTAL, mob.getX(), mob.getY() + 1.0, mob.getZ(), 30, 0.3, 0.6, 0.3, 0.3);
         }
         play(level, SoundEvents.PORTAL_AMBIENT, 1.0F, 1.4F);
+    }
+
+    /** Contorno brilhante, na cor do tipo da fenda, para achar os monstros dela. */
+    private void mark(ServerLevel level, Mob mob) {
+        mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+        Scoreboard scoreboard = level.getScoreboard();
+        String name = "fendas_" + type.id();
+        PlayerTeam team = scoreboard.getPlayerTeam(name);
+        if (team == null) {
+            team = scoreboard.addPlayerTeam(name);
+            team.setColor(type.glow);
+        }
+        scoreboard.addPlayerToTeam(mob.getStringUUID(), team);
     }
 
     private void spreadCorruption(ServerLevel level) {
@@ -212,6 +248,7 @@ public class RiftEntity extends Entity {
         boss.setNoAi(true);
         boss.setInvulnerable(true);
         boss.setPersistenceRequired();
+        mark(level, boss);
         level.addFreshEntity(boss);
 
         bossUuid = boss.getUUID();
@@ -237,7 +274,7 @@ public class RiftEntity extends Entity {
     }
 
     private void reward(ServerLevel level, Vec3 pos) {
-        RiftRewards.drop(level, type, pos);
+        RiftRewards.drop(level, type, pos, isTerritory());
         Component message = Component.literal(type.color + type.closeMessage + " §fRecompensa da " + type.displayName + " liberada!");
         level.players().stream().filter(p -> p.distanceToSqr(pos) < 96 * 96)
                 .forEach(p -> p.sendSystemMessage(message));

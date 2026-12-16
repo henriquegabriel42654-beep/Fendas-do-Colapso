@@ -1,1 +1,9 @@
-{ "entity.fendasdocolapso.fenda": "Rift" }
+{
+  "entity.fendasdocolapso.fenda": "Rift",
+  "itemGroup.fendasdocolapso": "Collapse Rifts",
+  "item.fendasdocolapso.nucleo_ardente": "Blazing Rift Core",
+  "item.fendasdocolapso.nucleo_gelida": "Frozen Rift Core",
+  "item.fendasdocolapso.nucleo_do_vazio": "Void Rift Core",
+  "item.fendasdocolapso.nucleo_ancestral": "Ancestral Rift Core",
+  "item.fendasdocolapso.nucleo_sombria": "Gloomy Rift Core"
+}
