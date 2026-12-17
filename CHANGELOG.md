@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.5.1
+- Corrigido: na aba do JEI, o Dragão de Gelo aparecia vermelho, como se fosse o Dragão de Fogo. O Ice and Fire cria todo dragão com a cor vermelha e só sorteia a cor do tipo dele quando ele surge no mundo. Agora a aba mostra as cores do próprio tipo (no de gelo: azul, branco, safira e prata), trocando a cada 2 segundos. Na fenda de verdade nada muda: o boss já surgia com uma cor de gelo.
+- Corrigido: monstros grandes (como o Frostmaw e os dragões) não saem mais da caixa deles na aba do JEI nem cobrem os textos da página.
+
 ## 1.5.0
 - Novo: aba "Fendas do Colapso" no JEI. Cada tipo de fenda tem duas páginas: **território** (ondas + boss) e **aleatória** (ondas de monstros difíceis, sem boss).
 - Cada página mostra os monstros das ondas e os bosses desenhados (eles olham para o mouse), a recompensa ao fechar a fenda (itens, quantidade, chance e experiência) e o Núcleo daquele tipo.

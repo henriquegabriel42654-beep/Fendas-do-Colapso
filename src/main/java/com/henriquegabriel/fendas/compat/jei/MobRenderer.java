@@ -1,19 +1,25 @@
 package com.henriquegabriel.fendas.compat.jei;
 
+import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -31,6 +37,8 @@ final class MobRenderer {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<String, LivingEntity> CACHE = new HashMap<>();
     private static final Set<String> BROKEN = new HashSet<>();
+    /** Ajustes de aparência feitos antes de desenhar (ex.: a cor dos dragões do Ice and Fire). */
+    private static final Map<String, Runnable> PREPARE = new HashMap<>();
     @Nullable
     private static ClientLevel cachedLevel;
 
@@ -40,6 +48,7 @@ final class MobRenderer {
     static void clear() {
         CACHE.clear();
         BROKEN.clear();
+        PREPARE.clear();
         cachedLevel = null;
     }
 
@@ -71,6 +80,10 @@ final class MobRenderer {
             Entity entity = EntityType.byString(id).map(type -> type.create(level)).orElse(null);
             if (entity instanceof LivingEntity living) {
                 CACHE.put(id, living);
+                if (id.startsWith("iceandfire:")) {
+                    Runnable colors = dragonColors(living);
+                    if (colors != null) PREPARE.put(id, colors);
+                }
                 return living;
             }
         } catch (Throwable error) {
@@ -80,12 +93,43 @@ final class MobRenderer {
         return null;
     }
 
+    /**
+     * Ice and Fire: todo dragão nasce com a cor "red" (a do Dragão de Fogo) e só ganha uma cor do próprio tipo
+     * quando surge no mundo (finalizeSpawn, que roda no servidor). No JEI ele é criado sem isso, então aqui
+     * as cores do tipo dele vão se alternando a cada 2 segundos. Sem o Ice and Fire (ou se ele mudar), não faz nada.
+     */
+    @Nullable
+    private static Runnable dragonColors(LivingEntity entity) {
+        try {
+            Object dragonType = entity.getClass().getField("dragonType").get(entity);
+            List<?> colors = (List<?>) dragonType.getClass().getMethod("colors").invoke(dragonType);
+            List<String> names = new ArrayList<>();
+            for (Object color : colors) {
+                names.add(String.valueOf(color.getClass().getMethod("getName").invoke(color)));
+            }
+            if (names.isEmpty()) return null;
+            Method setVariant = entity.getClass().getMethod("setVariant", String.class);
+            return () -> {
+                try {
+                    setVariant.invoke(entity, names.get((int) (Util.getMillis() / 2000L % names.size())));
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // só muda a cor de exibição; se falhar, o dragão aparece como está
+                }
+            };
+        } catch (ReflectiveOperationException | RuntimeException notADragon) {
+            return null;
+        }
+    }
+
     private static boolean renderEntity(GuiGraphics graphics, String id, LivingEntity entity, int x, int y, int width,
             int height, double mouseX, double mouseY) {
+        Runnable prepare = PREPARE.get(id);
+        if (prepare != null) prepare.run();
+
         float entityHeight = Math.max(entity.getBbHeight(), 0.3F);
         float entityWidth = Math.max(entity.getBbWidth(), 0.3F);
-        // cabe na caixa pela altura e pela largura (um pouco de folga para asas, caudas etc.)
-        float scale = Math.min((height - 4) / entityHeight, (width - 2) / (entityWidth * 1.3F));
+        // cabe na caixa pela altura e pela largura (com folga para asas, caudas, braços etc.)
+        float scale = Math.min((height - 4) / entityHeight, (width - 2) / (entityWidth * 1.6F));
         float centerX = x + width / 2.0F;
         float centerY = y + height / 2.0F;
         float yaw = (float) Math.atan((centerX - mouseX) / 40.0);
@@ -108,6 +152,14 @@ final class MobRenderer {
 
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
         PoseStack stack = graphics.pose();
+
+        // recorta o desenho na caixa, para criaturas grandes não cobrirem o resto da página
+        // (no 1.21.1 o recorte usa coordenadas da tela, então convertemos como o próprio JEI faz)
+        Matrix4f matrix = stack.last().pose();
+        Vector3f topLeft = matrix.transformPosition(new Vector3f(x, y, 0.0F));
+        Vector3f bottomRight = matrix.transformPosition(new Vector3f(x + width, y + height, 0.0F));
+        graphics.enableScissor(Math.round(topLeft.x), Math.round(topLeft.y), Math.round(bottomRight.x), Math.round(bottomRight.y));
+
         stack.pushPose();
         boolean drawn = true;
         try {
@@ -132,6 +184,7 @@ final class MobRenderer {
             }
             dispatcher.setRenderShadow(true);
             stack.popPose();
+            graphics.disableScissor();
             Lighting.setupFor3DItems();
             entity.yBodyRot = bodyRot;
             entity.setYRot(yRot);
