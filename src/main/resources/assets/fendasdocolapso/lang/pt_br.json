@@ -13,7 +13,6 @@
   "jei.fendasdocolapso.ondas_dificeis": "Ondas: %s de %s monstros difíceis",
   "jei.fendasdocolapso.boss": "Boss (sorteado entre estes):",
   "jei.fendasdocolapso.sem_boss": "Sem boss: a fenda fecha quando a última onda é derrotada.",
-  "jei.fendasdocolapso.aparece_sozinha": "Aparece sozinha perto dos jogadores de tempos em tempos.",
   "jei.fendasdocolapso.nenhum_monstro": "Nenhum monstro deste tipo está instalado.",
   "jei.fendasdocolapso.nenhum_boss": "Nenhum boss deste tipo está instalado.",
   "jei.fendasdocolapso.recompensa": "Recompensa ao fechar · +%s XP",
@@ -27,5 +26,10 @@
   "jei.fendasdocolapso.nucleo_territorio": "Use num bloco para abrir esta fenda.",
   "jei.fendasdocolapso.nucleo_aleatoria": "Fendas aleatórias deste tipo aparecem sozinhas no mundo.",
   "item.fendasdocolapso.nucleo.dica_uso": "Use num bloco para abrir uma fenda de território.",
-  "item.fendasdocolapso.nucleo.dica_jei": "Aperte U (JEI) para ver os monstros e as recompensas."
+  "item.fendasdocolapso.nucleo.dica_jei": "Aperte U (JEI) para ver os monstros e as recompensas.",
+  "jei.fendasdocolapso.surge_em": "Surge sozinha em: %s",
+  "jei.fendasdocolapso.surge_qualquer": "Surge sozinha em qualquer bioma.",
+  "jei.fendasdocolapso.biomas_nenhum": "Nenhum bioma da lista existe neste mundo.",
+  "jei.fendasdocolapso.biomas_titulo": "Biomas onde ela surge sozinha:",
+  "jei.fendasdocolapso.e_mais": " e mais %s"
 }

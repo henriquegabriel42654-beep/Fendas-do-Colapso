@@ -3,6 +3,8 @@ package com.henriquegabriel.fendas;
 import java.util.Arrays;
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -52,23 +54,33 @@ public final class NaturalRifts {
         return existing(FendasConfig.elites(type));
     }
 
-    /** Abre uma fenda aleatória (sem boss) perto do jogador. {@code wanted == null} sorteia o tipo. */
-    public static boolean spawnNear(ServerLevel level, ServerPlayer player, RiftType wanted) {
-        if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
+    /** Resultado de uma tentativa de abrir fenda aleatória. */
+    public enum SpawnResult {
+        OPENED,
+        PEACEFUL,
+        NO_MONSTERS,
+        NO_BIOME,
+        NO_SPOT
+    }
+
+    /**
+     * Abre uma fenda aleatória (sem boss) perto do jogador, só num bioma do tipo dela.
+     * {@code wanted == null} deixa o bioma escolher o tipo; com um tipo, procura um bioma dele por perto.
+     */
+    public static SpawnResult spawnNear(ServerLevel level, ServerPlayer player, @Nullable RiftType wanted) {
+        if (level.getDifficulty() == Difficulty.PEACEFUL) return SpawnResult.PEACEFUL;
         RandomSource random = level.getRandom();
 
-        RiftType type = wanted;
-        if (type == null) {
-            List<RiftType> usable = Arrays.stream(RiftType.values()).filter(t -> !availableElites(t).isEmpty()).toList();
-            if (usable.isEmpty()) return false;
-            type = usable.get(random.nextInt(usable.size()));
-        }
-        if (availableElites(type).isEmpty()) return false;
+        List<RiftType> candidates = wanted == null
+                ? Arrays.stream(RiftType.values()).filter(t -> !availableElites(t).isEmpty()).toList()
+                : (availableElites(wanted).isEmpty() ? List.of() : List.of(wanted));
+        if (candidates.isEmpty()) return SpawnResult.NO_MONSTERS;
 
         int min = FendasConfig.MIN_DISTANCE.get();
         int max = Math.max(min, FendasConfig.MAX_DISTANCE.get());
+        boolean foundSpot = false;
 
-        for (int attempt = 0; attempt < 20; attempt++) {
+        for (int attempt = 0; attempt < 48; attempt++) {
             double angle = random.nextDouble() * Math.PI * 2;
             int distance = min + random.nextInt(max - min + 1);
             int x = player.getBlockX() + (int) (Math.cos(angle) * distance);
@@ -77,19 +89,24 @@ public final class NaturalRifts {
 
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
             if (!level.getWorldBorder().isWithinBounds(pos) || !level.getFluidState(pos.below()).isEmpty()) continue;
+            foundSpot = true;
+
+            // cada fenda aleatória só surge nos biomas do tipo dela
+            List<RiftType> fits = RiftBiomes.typesFor(level.getBiome(pos), candidates);
+            if (fits.isEmpty()) continue;
+            RiftType type = fits.get(random.nextInt(fits.size()));
 
             RiftEntity rift = FendasMod.RIFT.get().create(level);
-            if (rift == null) return false;
+            if (rift == null) return SpawnResult.NO_SPOT;
             rift.moveTo(x + 0.5, pos.getY(), z + 0.5, 0.0F, 0.0F);
             rift.configure(type, "", 16);
             rift.expireAt(level.getGameTime() + FendasConfig.LIFETIME.get() * 1200L);
             level.addFreshEntity(rift);
 
-            RiftType finalType = type;
-            Component message = RiftMessages.announce(finalType, x, pos.getY(), z);
+            Component message = RiftMessages.announce(type, x, pos.getY(), z);
             level.players().forEach(p -> p.sendSystemMessage(message));
-            return true;
+            return SpawnResult.OPENED;
         }
-        return false;
+        return foundSpot ? SpawnResult.NO_BIOME : SpawnResult.NO_SPOT;
     }
 }

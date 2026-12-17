@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 1.6.0
+- Novo: as fendas aleatórias só surgem nos biomas do tipo delas. O bioma do lugar sorteado decide o tipo da fenda:
+  - **Ardente**: deserto, badlands e savana.
+  - **Gélida**: biomas com neve e gelo (planícies e encostas nevadas, picos congelados, espinhos de gelo, bosque) e taigas.
+  - **do Vazio**: planícies, prado, colinas ventosas, picos pedregosos, costa pedregosa e campos de cogumelos.
+  - **Ancestral**: selvas, florestas (comum, de flores, de bétulas) e bosque de cerejeiras.
+  - **Sombria**: floresta escura e pântanos.
+- As fendas de território (Núcleo, `/fenda territorio` e `/fenda criar`) continuam abrindo em qualquer bioma.
+- `/fenda aleatoria` também segue a regra. Com um tipo (ex.: `/fenda aleatoria gelida`), procura um bioma daquele tipo de 48 a 112 blocos de você e, se não houver, explica o motivo.
+- Novo na configuração: lista `biomas` em cada tipo (ids como `minecraft:desert` ou tags como `#c:is_desert`; lista vazia = qualquer bioma) e `fendasAleatoriasPorBioma` (true/false) para ligar ou desligar a regra. As tags `c:` também pegam biomas de outros mods.
+- JEI: a página da fenda aleatória mostra em que biomas ela surge. Passe o mouse no texto para ver a lista completa.
+
 ## 1.5.1
 - Corrigido: na aba do JEI, o Dragão de Gelo aparecia vermelho, como se fosse o Dragão de Fogo. O Ice and Fire cria todo dragão com a cor vermelha e só sorteia a cor do tipo dele quando ele surge no mundo. Agora a aba mostra as cores do próprio tipo (no de gelo: azul, branco, safira e prata), trocando a cada 2 segundos. Na fenda de verdade nada muda: o boss já surgia com uma cor de gelo.
 - Corrigido: monstros grandes (como o Frostmaw e os dragões) não saem mais da caixa deles na aba do JEI nem cobrem os textos da página.

@@ -40,6 +40,9 @@ public final class FendasConfig {
             .comment("Raio da corrupcao, em blocos (0 desliga)")
             .defineInRange("raioDaCorrupcao", 8, 0, 24);
 
+    public static final ModConfigSpec.BooleanValue RANDOM_BIOMES = BUILDER
+            .comment("Fendas aleatorias so surgem nos biomas do seu tipo (lista 'biomas' de cada tipo). Nao vale para fendas de territorio")
+            .define("fendasAleatoriasPorBioma", true);
     public static final ModConfigSpec.BooleanValue SHOW_BAR = BUILDER
             .comment("Mostra a barra de vida da fenda para quem esta perto (cor e formato mudam por tipo)")
             .define("barraDeVida", true);
@@ -50,6 +53,7 @@ public final class FendasConfig {
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> BOSSES = new EnumMap<>(RiftType.class);
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> MINIONS = new EnumMap<>(RiftType.class);
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> ELITES = new EnumMap<>(RiftType.class);
+    private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> BIOMES = new EnumMap<>(RiftType.class);
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> RANDOM_REWARDS = new EnumMap<>(RiftType.class);
     private static final Map<RiftType, ModConfigSpec.ConfigValue<List<? extends String>>> REWARDS = new EnumMap<>(RiftType.class);
 
@@ -66,6 +70,8 @@ public final class FendasConfig {
                     .defineListAllowEmpty("elites", type.elites, () -> "minecraft:zombie", v -> v instanceof String));
             RANDOM_REWARDS.put(type, BUILDER.comment("Recompensas ao limpar uma fenda aleatoria, no formato id*min-max@chance")
                     .defineListAllowEmpty("recompensasAleatorias", type.randomRewards, () -> "minecraft:diamond", v -> v instanceof String));
+            BIOMES.put(type, BUILDER.comment("Biomas onde a fenda ALEATORIA deste tipo pode surgir: ids (minecraft:desert) ou tags com # (#c:is_desert). Lista vazia = qualquer bioma. Nao vale para fendas de territorio")
+                    .defineListAllowEmpty("biomas", type.defaultBiomes(), () -> "#c:is_plains", v -> v instanceof String));
             BUILDER.pop();
         }
     }
@@ -78,6 +84,10 @@ public final class FendasConfig {
 
     public static List<? extends String> minions(RiftType type) {
         return MINIONS.get(type).get();
+    }
+
+    public static List<? extends String> biomes(RiftType type) {
+        return BIOMES.get(type).get();
     }
 
     public static List<? extends String> elites(RiftType type) {

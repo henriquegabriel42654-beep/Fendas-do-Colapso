@@ -13,7 +13,6 @@
   "jei.fendasdocolapso.ondas_dificeis": "Waves: %s of %s tough monsters",
   "jei.fendasdocolapso.boss": "Boss (one of these):",
   "jei.fendasdocolapso.sem_boss": "No boss: the rift closes when the last wave is defeated.",
-  "jei.fendasdocolapso.aparece_sozinha": "Appears on its own near players from time to time.",
   "jei.fendasdocolapso.nenhum_monstro": "No monster of this type is installed.",
   "jei.fendasdocolapso.nenhum_boss": "No boss of this type is installed.",
   "jei.fendasdocolapso.recompensa": "Reward when closed · +%s XP",
@@ -27,5 +26,10 @@
   "jei.fendasdocolapso.nucleo_territorio": "Use on a block to open this rift.",
   "jei.fendasdocolapso.nucleo_aleatoria": "Random rifts of this type appear on their own.",
   "item.fendasdocolapso.nucleo.dica_uso": "Use on a block to open a territory rift.",
-  "item.fendasdocolapso.nucleo.dica_jei": "Press U (JEI) to see its monsters and rewards."
+  "item.fendasdocolapso.nucleo.dica_jei": "Press U (JEI) to see its monsters and rewards.",
+  "jei.fendasdocolapso.surge_em": "Appears on its own in: %s",
+  "jei.fendasdocolapso.surge_qualquer": "Appears on its own in any biome.",
+  "jei.fendasdocolapso.biomas_nenhum": "None of the listed biomes exist in this world.",
+  "jei.fendasdocolapso.biomas_titulo": "Biomes where it appears on its own:",
+  "jei.fendasdocolapso.e_mais": " and %s more"
 }

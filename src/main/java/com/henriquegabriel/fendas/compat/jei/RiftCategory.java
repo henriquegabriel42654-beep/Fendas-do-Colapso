@@ -1,7 +1,11 @@
 package com.henriquegabriel.fendas.compat.jei;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -20,14 +24,22 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.biome.Biome;
 
 /** Página do JEI de um tipo de fenda: núcleo, monstros das ondas, boss e recompensas. */
 public class RiftCategory implements IRecipeCategory<RiftRecipe> {
@@ -67,7 +79,14 @@ public class RiftCategory implements IRecipeCategory<RiftRecipe> {
         }
     }
 
+    /** Texto dos biomas da página aleatória: as linhas mostradas e todos os nomes (para o balão). */
+    private record BiomeText(List<FormattedCharSequence> lines, List<Component> names) {
+    }
+
     private final IDrawable icon;
+    private final Map<RiftRecipe, BiomeText> biomeTexts = new IdentityHashMap<>();
+    @Nullable
+    private ClientLevel biomeLevel;
 
     public RiftCategory(IGuiHelper guiHelper) {
         this.icon = guiHelper.createDrawableItemStack(new ItemStack(FendasMod.CORES.get(RiftType.DO_VAZIO).get()));
@@ -163,8 +182,9 @@ public class RiftCategory implements IRecipeCategory<RiftRecipe> {
                 graphics.drawString(font, line, 0, y, TEXT, false);
                 y += 10;
             }
-            for (FormattedCharSequence line : font.split(Component.translatable("jei.fendasdocolapso.aparece_sozinha"), WIDTH)) {
-                graphics.drawString(font, line, 0, y + 4, TEXT_LIGHT, false);
+            y = biomeTop(font);
+            for (FormattedCharSequence line : biomeText(recipe, font).lines()) {
+                graphics.drawString(font, line, 0, y, TEXT_LIGHT, false);
                 y += 10;
             }
         }
@@ -191,6 +211,20 @@ public class RiftCategory implements IRecipeCategory<RiftRecipe> {
 
     @Override
     public void getTooltip(ITooltipBuilder tooltip, RiftRecipe recipe, IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
+        if (!recipe.territory()) {
+            Font font = Minecraft.getInstance().font;
+            BiomeText text = biomeText(recipe, font);
+            int top = biomeTop(font);
+            if (!text.names().isEmpty() && mouseX >= 0 && mouseX < WIDTH && mouseY >= top && mouseY < top + text.lines().size() * 10) {
+                tooltip.add(Component.translatable("jei.fendasdocolapso.biomas_titulo").withStyle(ChatFormatting.GRAY));
+                List<Component> names = text.names();
+                for (int i = 0; i < names.size(); i += 3) {
+                    tooltip.add(ComponentUtils.formatList(names.subList(i, Math.min(i + 3, names.size())), Component.literal(", "))
+                            .copy().withStyle(ChatFormatting.WHITE));
+                }
+                return;
+            }
+        }
         for (Box box : boxes(recipe)) {
             if (!box.contains(mouseX, mouseY)) continue;
             if (box.id() == null) {
@@ -209,6 +243,75 @@ public class RiftCategory implements IRecipeCategory<RiftRecipe> {
             }
             return;
         }
+    }
+
+    /** Onde começa o texto dos biomas na página aleatória (logo abaixo do aviso "sem boss"). */
+    private static int biomeTop(Font font) {
+        return BOSS_LABEL_Y + font.split(Component.translatable("jei.fendasdocolapso.sem_boss"), WIDTH).size() * 10 + 4;
+    }
+
+    private BiomeText biomeText(RiftRecipe recipe, Font font) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != biomeLevel) {
+            biomeTexts.clear();
+            biomeLevel = level;
+        }
+        return biomeTexts.computeIfAbsent(recipe, r -> buildBiomeText(r, font));
+    }
+
+    private static BiomeText buildBiomeText(RiftRecipe recipe, Font font) {
+        // cabe até encostar no título da recompensa
+        int maxLines = Math.max(1, (REWARD_LABEL_Y - 9 - biomeTop(font)) / 10 + 1);
+        if (recipe.biomes().isEmpty()) {
+            return new BiomeText(font.split(Component.translatable("jei.fendasdocolapso.surge_qualquer"), WIDTH), List.of());
+        }
+        List<Component> names = biomeNames(recipe.biomes());
+        if (names.isEmpty()) {
+            return new BiomeText(font.split(Component.translatable("jei.fendasdocolapso.biomas_nenhum"), WIDTH), List.of());
+        }
+        for (int shown = names.size(); shown >= 1; shown--) {
+            MutableComponent list = ComponentUtils.formatList(names.subList(0, shown), Component.literal(", ")).copy();
+            if (shown < names.size()) {
+                list.append(Component.translatable("jei.fendasdocolapso.e_mais", names.size() - shown));
+            }
+            List<FormattedCharSequence> lines = font.split(Component.translatable("jei.fendasdocolapso.surge_em", list), WIDTH);
+            if (lines.size() <= maxLines) return new BiomeText(lines, names);
+            if (shown == 1) return new BiomeText(lines.subList(0, maxLines), names);
+        }
+        return new BiomeText(List.of(), names);
+    }
+
+    /** Nomes dos biomas da lista (ids e #tags), sem repetir e só dos que existem no jogo. */
+    private static List<Component> biomeNames(List<String> entries) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return entries.stream().map(entry -> (Component) Component.literal(entry)).toList();
+
+        Registry<Biome> registry = level.registryAccess().registryOrThrow(Registries.BIOME);
+        Set<ResourceLocation> ids = new LinkedHashSet<>();
+        List<Component> unresolvedTags = new ArrayList<>();
+        for (String raw : entries) {
+            String entry = raw.trim();
+            boolean tag = entry.startsWith("#");
+            ResourceLocation id = ResourceLocation.tryParse(tag ? entry.substring(1) : entry);
+            if (id == null) continue;
+            if (tag) {
+                int before = ids.size();
+                registry.getTag(TagKey.create(Registries.BIOME, id)).ifPresent(set -> set.forEach(
+                        holder -> holder.unwrapKey().ifPresent(key -> ids.add(key.location()))));
+                // se a tag não chegou ao cliente, mostra o nome dela em vez de sumir com ela
+                if (ids.size() == before && registry.getTag(TagKey.create(Registries.BIOME, id)).isEmpty()) {
+                    unresolvedTags.add(Component.literal(entry));
+                }
+            } else if (registry.containsKey(id)) {
+                ids.add(id);
+            }
+        }
+        List<Component> names = new ArrayList<>();
+        for (ResourceLocation id : ids) {
+            names.add(Component.translatable(Util.makeDescriptionId("biome", id)));
+        }
+        names.addAll(unresolvedTags);
+        return names;
     }
 
     private static List<Box> boxes(RiftRecipe recipe) {

@@ -64,9 +64,25 @@ public final class FendaCommand {
         }
         var player = ctx.getSource().getPlayerOrException();
         var level = player.serverLevel();
-        if (level.dimension() == Level.OVERWORLD && NaturalRifts.spawnNear(level, player, type)) return 1;
-        ctx.getSource().sendFailure(Component.literal(
-                "Não deu para abrir a fenda. Use no Overworld, fora do Pacífico, e confira se os mods do tipo estão instalados."));
+        if (level.dimension() != Level.OVERWORLD) {
+            ctx.getSource().sendFailure(Component.literal("Fendas aleatórias só abrem no Overworld."));
+            return 0;
+        }
+        String reason = switch (NaturalRifts.spawnNear(level, player, type)) {
+            case OPENED -> null;
+            case PEACEFUL -> "No modo Pacífico as fendas não abrem.";
+            case NO_MONSTERS -> "Nenhum monstro " + (type == null ? "das fendas" : "da " + type.displayName)
+                    + " está instalado. Confira a configuração.";
+            case NO_BIOME -> type == null
+                    ? "Nenhum bioma por perto aceita fendas aleatórias (de " + FendasConfig.MIN_DISTANCE.get() + " a "
+                            + FendasConfig.MAX_DISTANCE.get() + " blocos de você)."
+                    : "Não há bioma da " + type.displayName + " por perto (de " + FendasConfig.MIN_DISTANCE.get() + " a "
+                            + FendasConfig.MAX_DISTANCE.get() + " blocos de você). Ela só surge em: "
+                            + String.join(", ", FendasConfig.biomes(type).stream().map(String::valueOf).toList());
+            case NO_SPOT -> "Não achei um lugar para a fenda por perto (água, chunks não carregados ou fora da borda do mundo).";
+        };
+        if (reason == null) return 1;
+        ctx.getSource().sendFailure(Component.literal(reason));
         return 0;
     }
 

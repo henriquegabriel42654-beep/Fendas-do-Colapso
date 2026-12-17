@@ -87,6 +87,22 @@ public enum RiftType {
         this.closeMessage = closeMessage;
     }
 
+    /**
+     * Biomas padrão onde a fenda ALEATÓRIA deste tipo pode surgir: ids de bioma ou tags com "#".
+     * As tags "c:" são as comuns do NeoForge, então biomas de outros mods também entram quando marcados nelas.
+     */
+    public List<String> defaultBiomes() {
+        return switch (this) {
+            case ARDENTE -> List.of("#c:is_desert", "#c:is_badlands", "#c:is_savanna");
+            case GELIDA -> List.of("#c:is_snowy", "#c:is_icy", "#minecraft:is_taiga");
+            case DO_VAZIO -> List.of("#c:is_plains", "#c:is_windswept", "#c:is_mushroom", "minecraft:meadow",
+                    "minecraft:stony_peaks", "minecraft:stony_shore");
+            case ANCESTRAL -> List.of("#c:is_jungle", "minecraft:forest", "minecraft:flower_forest", "minecraft:birch_forest",
+                    "minecraft:old_growth_birch_forest", "minecraft:cherry_grove");
+            case SOMBRIA -> List.of("#c:is_spooky", "#c:is_swamp", "#c:is_dead", "#c:is_wasteland");
+        };
+    }
+
     /** Nome usado no arquivo de configuração e no comando. */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
