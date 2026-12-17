@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.6.1
+- Corrigido: na Fenda Gélida, os Trolls do Ice and Fire viravam Estátua de Pedra ao pegar sol, e os Strays pegavam fogo. A fenda contava isso como monstro derrotado, então de dia as ondas se venciam sozinhas.
+- Agora os monstros e bosses que saem de uma fenda não queimam nem viram pedra no sol, e os trolls da fenda não fogem para a sombra: ficam lutando. Os trolls, zumbis e esqueletos normais do mundo continuam como antes.
+- Vale também para monstros de fenda que já estavam no mundo antes desta versão.
+- Os monstros da fenda não ganham mais Resistência ao Fogo (ela só existia para protegê-los do sol). Agora armas com Aspecto Flamejante e fogo funcionam neles.
+
 ## 1.6.0
 - Novo: as fendas aleatórias só surgem nos biomas do tipo delas. O bioma do lugar sorteado decide o tipo da fenda:
   - **Ardente**: deserto, badlands e savana.

@@ -195,8 +195,6 @@ public class RiftEntity extends Entity {
                 mob.moveTo(getX(), getY(), getZ(), 0.0F, 0.0F);
             }
             EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(blockPosition()), MobSpawnType.EVENT, null);
-            // para não queimarem no sol
-            mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 6000));
             mark(level, mob);
             mob.setPersistenceRequired();
             level.addFreshEntity(mob);
@@ -208,6 +206,7 @@ public class RiftEntity extends Entity {
 
     /** Contorno brilhante, na cor do tipo da fenda, para achar os monstros dela. */
     private void mark(ServerLevel level, Mob mob) {
+        mob.addTag(RiftMobs.TAG); // protege do sol (ver RiftMobs e os mixins)
         mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, MobEffectInstance.INFINITE_DURATION, 0, false, false));
         Scoreboard scoreboard = level.getScoreboard();
         String name = "fendas_" + type.id();

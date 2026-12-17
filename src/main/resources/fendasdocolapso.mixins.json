@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.henriquegabriel.fendas.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MobMixin",
+    "TrollEntityMixin",
+    "TrollFleeSunGoalMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
