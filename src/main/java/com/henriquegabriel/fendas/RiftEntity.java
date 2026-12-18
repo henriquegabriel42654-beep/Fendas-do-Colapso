@@ -16,6 +16,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -29,17 +30,38 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 
 public class RiftEntity extends Entity {
     private static final int EMERGE_TICKS = 80; // 4 segundos
+
+    /**
+     * Tag que o mod Habilidades Fragmentadas coloca nas flechas de quem usa o Monóculo do Caçador.
+     * Só essas flechas acertam o núcleo instável.
+     */
+    public static final String MONOCLE_ARROW_TAG = "habilidadesfragmentadas.monoculo";
+    private static final double CORE_HIT_RADIUS = 0.6;
+    private int coreHits;
+
+    /**
+     * Posição do núcleo instável: gira em volta da fenda e sobe e desce.
+     * O Habilidades Fragmentadas usa exatamente a mesma conta para desenhar a mira,
+     * então se mudar aqui, mude lá também (classe PontoFraco).
+     */
+    public static Vec3 corePosition(Vec3 center, int entityId, double time) {
+        double angle = (time + entityId * 37) * 0.05;
+        double height = 1.2 + 0.6 * Math.sin((time + entityId * 11) * 0.07);
+        return center.add(Math.cos(angle) * 0.9, height, Math.sin(angle) * 0.9);
+    }
 
     private enum State { WAITING, WAVES, EMERGING, FIGHTING }
 
@@ -113,7 +135,11 @@ public class RiftEntity extends Entity {
                     play(level, SoundEvents.END_PORTAL_SPAWN, 1.0F, 1.2F);
                 }
             }
-            case WAVES -> runWaves(level);
+            case WAVES -> {
+                checkCoreHits(level);
+                if (isRemoved()) return;
+                runWaves(level);
+            }
             case EMERGING -> emerge(level);
             case FIGHTING -> {
                 Entity boss = level.getEntity(bossUuid);
@@ -176,6 +202,76 @@ public class RiftEntity extends Entity {
         waveMobs.clear();
         wave++;
         spawnWave(level);
+    }
+
+    /** Flechas de quem usa o Monóculo do Caçador que passam pelo núcleo instável. */
+    private void checkCoreHits(ServerLevel level) {
+        Vec3 core = corePosition(position(), getId(), level.getGameTime());
+        List<AbstractArrow> arrows = level.getEntitiesOfClass(AbstractArrow.class, new AABB(core, core).inflate(5.0),
+                arrow -> arrow.isAlive() && arrow.getTags().contains(MONOCLE_ARROW_TAG));
+        for (AbstractArrow arrow : arrows) {
+            Vec3 motion = arrow.getDeltaMovement();
+            if (motion.lengthSqr() < 0.01) continue; // flecha parada no chão
+            Vec3 from = arrow.position().subtract(motion);
+            Vec3 to = arrow.position().add(motion);
+            if (distanceToSegment(core, from, to) > CORE_HIT_RADIUS) continue;
+
+            hitCore(level, arrow, core);
+            return; // um acerto por tick
+        }
+    }
+
+    private static double distanceToSegment(Vec3 point, Vec3 a, Vec3 b) {
+        Vec3 ab = b.subtract(a);
+        double length = ab.lengthSqr();
+        double t = length == 0 ? 0 : Math.max(0, Math.min(1, point.subtract(a).dot(ab) / length));
+        return point.distanceTo(a.add(ab.scale(t)));
+    }
+
+    private void hitCore(ServerLevel level, AbstractArrow arrow, Vec3 core) {
+        ServerPlayer shooter = arrow.getOwner() instanceof ServerPlayer player ? player : null;
+        arrow.discard();
+        coreHits++;
+        level.sendParticles(ParticleTypes.CRIT, core.x, core.y, core.z, 25, 0.2, 0.2, 0.2, 0.4);
+        level.sendParticles(ParticleTypes.END_ROD, core.x, core.y, core.z, 10, 0.1, 0.1, 0.1, 0.1);
+        level.playSound(null, core.x, core.y, core.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.2F, 0.7F);
+
+        if (isTerritory()) {
+            // território: o acerto adianta a onda atual; o boss continua obrigatório
+            if (wave == 0) return;
+            for (UUID id : waveMobs) {
+                if (level.getEntity(id) instanceof LivingEntity mob && mob.isAlive()) {
+                    level.sendParticles(ParticleTypes.PORTAL, mob.getX(), mob.getY() + 1.0, mob.getZ(), 30, 0.3, 0.6, 0.3, 0.3);
+                    mob.discard();
+                }
+            }
+            waveTicks = Math.max(waveTicks, 40);
+            if (shooter != null) {
+                shooter.displayClientMessage(Component.literal(type.color + "Núcleo instável atingido! §fA onda foi banida."), true);
+            }
+            return;
+        }
+
+        int needed = FendasConfig.CORE_HITS.get();
+        if (shooter != null) {
+            shooter.displayClientMessage(Component.literal(type.color + "Núcleo instável: §f"
+                    + Math.min(coreHits, needed) + "/" + needed), true);
+        }
+        if (coreHits >= needed) {
+            for (UUID id : waveMobs) {
+                if (level.getEntity(id) instanceof LivingEntity mob && mob.isAlive()) {
+                    level.sendParticles(ParticleTypes.PORTAL, mob.getX(), mob.getY() + 1.0, mob.getZ(), 30, 0.3, 0.6, 0.3, 0.3);
+                    mob.discard();
+                }
+            }
+            double fraction = FendasConfig.CORE_REWARD.get();
+            RiftRewards.drop(level, type, position(), false, fraction);
+            Component message = Component.literal(type.color + "Núcleo destruído! §fA " + type.displayName
+                    + " se fechou antes da hora" + (fraction < 1.0 ? " (recompensa reduzida)." : "."));
+            level.players().stream().filter(p -> p.distanceToSqr(position()) < 96 * 96)
+                    .forEach(p -> p.sendSystemMessage(message));
+            close(level);
+        }
     }
 
     private void spawnWave(ServerLevel level) {
@@ -334,6 +430,7 @@ public class RiftEntity extends Entity {
         tag.putInt("Progress", progress);
         tag.putLong("ExpiresAt", expiresAt);
         tag.putInt("Wave", wave);
+        tag.putInt("CoreHits", coreHits);
         ListTag mobs = new ListTag();
         waveMobs.forEach(id -> mobs.add(NbtUtils.createUUID(id)));
         tag.put("WaveMobs", mobs);
@@ -358,6 +455,7 @@ public class RiftEntity extends Entity {
         if (tag.hasUUID("BossUUID")) bossUuid = tag.getUUID("BossUUID");
         if (tag.contains("State")) state = State.valueOf(tag.getString("State"));
         wave = tag.getInt("Wave");
+        coreHits = tag.getInt("CoreHits");
         waveMobs.clear();
         tag.getList("WaveMobs", Tag.TAG_INT_ARRAY).forEach(id -> waveMobs.add(NbtUtils.loadUUID(id)));
         corrupted.clear();

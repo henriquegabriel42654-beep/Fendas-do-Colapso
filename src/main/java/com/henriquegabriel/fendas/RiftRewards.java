@@ -63,14 +63,25 @@ public final class RiftRewards {
     }
 
     public static void drop(ServerLevel level, RiftType type, Vec3 pos, boolean territory) {
+        drop(level, type, pos, territory, 1.0);
+    }
+
+    /** Recompensa com uma fração da quantidade (ex.: 0.5 = metade, quando a fenda é fechada pelo núcleo). */
+    public static void drop(ServerLevel level, RiftType type, Vec3 pos, boolean territory, double fraction) {
         for (Entry entry : forRift(type, territory)) {
             if (level.random.nextInt(100) >= entry.chance()) continue;
 
             int count = entry.min() + level.random.nextInt(entry.max() - entry.min() + 1);
+            if (fraction < 1.0) {
+                double scaled = count * fraction;
+                count = (int) Math.floor(scaled);
+                if (level.random.nextDouble() < scaled - count) count++;
+                if (count <= 0) continue;
+            }
             ItemEntity drop = new ItemEntity(level, pos.x, pos.y + 1.0, pos.z, new ItemStack(entry.item(), count));
             drop.setDeltaMovement((level.random.nextDouble() - 0.5) * 0.3, 0.35, (level.random.nextDouble() - 0.5) * 0.3);
             level.addFreshEntity(drop);
         }
-        ExperienceOrb.award(level, pos, experience(territory));
+        ExperienceOrb.award(level, pos, (int) Math.round(experience(territory) * fraction));
     }
 }

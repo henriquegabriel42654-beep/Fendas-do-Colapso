@@ -46,6 +46,12 @@ public final class FendasConfig {
     public static final ModConfigSpec.BooleanValue SHOW_BAR = BUILDER
             .comment("Mostra a barra de vida da fenda para quem esta perto (cor e formato mudam por tipo)")
             .define("barraDeVida", true);
+    public static final ModConfigSpec.IntValue CORE_HITS = BUILDER
+            .comment("Acertos no nucleo instavel (visto com o Monoculo do Cacador) para fechar uma fenda aleatoria antes da hora")
+            .defineInRange("acertosNoNucleo", 5, 1, 100);
+    public static final ModConfigSpec.DoubleValue CORE_REWARD = BUILDER
+            .comment("Parte da recompensa dada quando uma fenda aleatoria e fechada pelo nucleo (0.5 = metade)")
+            .defineInRange("recompensaPeloNucleo", 0.5, 0.0, 1.0);
     public static final ModConfigSpec.IntValue REWARD_XP = BUILDER
             .comment("Pontos de experiencia dados ao derrotar o boss de uma fenda")
             .defineInRange("experienciaDaRecompensa", 500, 0, 100000);

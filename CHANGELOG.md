@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.7.0
+- Novo: **núcleo instável**. Toda fenda em andamento (com ondas) tem um núcleo que gira em volta dela e sobe e desce. Ele só aparece para quem usa o **Monóculo do Caçador** (mod Habilidades Fragmentadas), e só as flechas desse jogador acertam o núcleo.
+- **Fendas aleatórias**: 5 acertos no núcleo fecham a fenda na hora, mesmo com ondas faltando. Os monstros que sobraram somem e a recompensa sai pela metade (quantidade dos itens e experiência). Uma mensagem na tela mostra os acertos (ex.: 3/5).
+- **Fendas de território**: cada acerto no núcleo bane os monstros da onda atual e chama a próxima. O boss continua obrigatório.
+- Novo na configuração: `acertosNoNucleo` (padrão 5) e `recompensaPeloNucleo` (padrão 0.5 = metade).
+
 ## 1.6.1
 - Corrigido: na Fenda Gélida, os Trolls do Ice and Fire viravam Estátua de Pedra ao pegar sol, e os Strays pegavam fogo. A fenda contava isso como monstro derrotado, então de dia as ondas se venciam sozinhas.
 - Agora os monstros e bosses que saem de uma fenda não queimam nem viram pedra no sol, e os trolls da fenda não fogem para a sombra: ficam lutando. Os trolls, zumbis e esqueletos normais do mundo continuam como antes.
